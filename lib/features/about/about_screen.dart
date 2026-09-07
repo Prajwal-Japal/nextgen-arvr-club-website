@@ -11,8 +11,21 @@ import '../../models/member_model.dart';
 import '../../services/data_service.dart';
 import '../../utils/responsive.dart';
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
+
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> {
+  late Future<List<Member>> _membersFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _membersFuture = DataService.getMembers();
+  }
 
   static const _timeline = [
     [
@@ -122,8 +135,8 @@ class AboutScreen extends StatelessWidget {
                     style: AppTextStyles.body,
                   ),
                   const SizedBox(height: 32),
-                  StreamBuilder<List<Member>>(
-                    stream: DataService.membersStream(),
+                  FutureBuilder<List<Member>>(
+                    future: _membersFuture,
                     builder: (context, snapshot) {
                       final members = (snapshot.data ?? [])
                           .where((m) => m.rank == 'core' || m.rank == 'faculty')

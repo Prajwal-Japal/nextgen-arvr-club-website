@@ -19,6 +19,17 @@ class MembersScreen extends StatefulWidget {
 class _MembersScreenState extends State<MembersScreen> {
   String _search = '';
   String _rankFilter = 'all'; // all | core | active | alumni
+  late Future<List<Member>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = DataService.getMembers();
+  }
+
+  void _refresh() {
+    setState(() => _future = DataService.getMembers());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +77,12 @@ class _MembersScreenState extends State<MembersScreen> {
                       _filterChip('Core Leadership', 'core'),
                       _filterChip('Active Members', 'active'),
                       _filterChip('Alumni', 'alumni'),
+                      IconButton(
+                        tooltip: 'Refresh',
+                        onPressed: _refresh,
+                        icon: const Icon(Icons.refresh,
+                            color: AppColors.textSecondary),
+                      ),
                     ],
                   ),
                 ],
@@ -73,8 +90,8 @@ class _MembersScreenState extends State<MembersScreen> {
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: isMobile ? 20 : 60),
-              child: StreamBuilder<List<Member>>(
-                stream: DataService.membersStream(),
+              child: FutureBuilder<List<Member>>(
+                future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Padding(
@@ -85,6 +102,12 @@ class _MembersScreenState extends State<MembersScreen> {
                             AppTextStyles.body.copyWith(color: AppColors.red),
                         textAlign: TextAlign.center,
                       ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: Center(child: CircularProgressIndicator()),
                     );
                   }
                   var members = snapshot.data!;

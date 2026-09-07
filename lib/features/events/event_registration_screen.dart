@@ -71,8 +71,8 @@ class _EventRegistrationScreenState extends State<EventRegistrationScreen> {
                   horizontal: isMobile ? 20 : 60, vertical: 60),
               child: FutureBuilder(
                 future: Future.wait([
-                  DataService.eventsStream().first,
-                  DataService.formFieldsOnce(widget.eventId, widget.formType),
+                  DataService.getEvents(),
+                  DataService.getFormFields(widget.eventId, widget.formType),
                 ]),
                 builder: (context, snapshot) {
                   if (!snapshot.hasData) {
@@ -327,7 +327,7 @@ class _EventRegistrationScreenState extends State<EventRegistrationScreen> {
     });
 
     final fields =
-        await DataService.formFieldsOnce(widget.eventId, widget.formType);
+        await DataService.getFormFields(widget.eventId, widget.formType);
     final responses = <String, dynamic>{};
     for (final f in fields) {
       switch (f.fieldType) {

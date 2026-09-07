@@ -4,6 +4,7 @@
 class SupabaseConfig {
   SupabaseConfig._();
 
-  static const url = 'https://YOUR-PROJECT-REF.supabase.co';
-  static const anonKey = 'YOUR-ANON-PUBLIC-KEY';
+  static const url = 'https://wafevlbdlrgddcgdzvof.supabase.co';
+  static const anonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndhZmV2bGJkbHJnZGRjZ2R6dm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwNTYyMTgsImV4cCI6MjEwMzYzMjIxOH0.y5m8F1U_oGjVSZ1igjS7XdHucurYE6AQFSDcegXcqYg';
 }

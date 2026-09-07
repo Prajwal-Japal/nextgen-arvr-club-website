@@ -20,6 +20,7 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   ClubEvent? _selectedEvent;
+  late Future<List<ClubEvent>> _eventsFuture;
   int _content = 5;
   int _organization = 5;
   int _mentor = 5;
@@ -31,6 +32,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   bool _anonymous = false;
   bool _submitting = false;
   bool _submitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _eventsFuture = DataService.getEvents();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +105,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         children: [
           Text('Select Event or Session', style: AppTextStyles.bodyStrong),
           const SizedBox(height: 8),
-          StreamBuilder<List<ClubEvent>>(
-            stream: DataService.eventsStream(),
+          FutureBuilder<List<ClubEvent>>(
+            future: _eventsFuture,
             builder: (context, snapshot) {
               // Only events where the admin hasn't locked feedback show up here.
               final events = (snapshot.data ?? [])

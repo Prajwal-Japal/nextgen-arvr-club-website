@@ -1,67 +1,18 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'rgb_frame.dart';
 
 class GradientButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData? icon;
-  final Gradient gradient;
-  final bool loading;
-
-  const GradientButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.gradient = AppColors.gradientPrimary,
-    this.loading = false,
-  });
-
+  final String label; final IconData? icon; final VoidCallback? onPressed; final bool loading; final Gradient gradient;
+  const GradientButton({super.key, required this.label, this.icon, required this.onPressed, this.loading = false, this.gradient = AppColors.gradientPrimary});
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: loading ? null : onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (loading)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                else ...[
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  if (icon != null) ...[
-                    const SizedBox(width: 8),
-                    Icon(icon, size: 16, color: Colors.white),
-                  ],
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    final disabled = onPressed == null || loading;
+    return RgbFrame(padding: EdgeInsets.zero, strokeWidth: 1, child: DecoratedBox(decoration: BoxDecoration(color: disabled ? AppColors.surfaceRaised : AppColors.surfaceAlt), child: ElevatedButton.icon(
+      onPressed: disabled ? null : onPressed,
+      icon: loading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan)) : Icon(icon, size: 16),
+      label: Text(label),
+      style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, disabledBackgroundColor: Colors.transparent, shadowColor: Colors.transparent, foregroundColor: disabled ? AppColors.textMuted : AppColors.textPrimary, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero)),
+    )));
   }
 }

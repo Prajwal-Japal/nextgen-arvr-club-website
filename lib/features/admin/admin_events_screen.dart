@@ -23,6 +23,15 @@ class _AdminEventsScreenState extends State<AdminEventsScreen> {
   String _type = 'workshop';
   DateTime _date = DateTime.now().add(const Duration(days: 7));
   bool _saving = false;
+  late Future<List<ClubEvent>> _eventsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _eventsFuture = DataService.getEvents();
+  }
+
+  void _reload() => setState(() => _eventsFuture = DataService.getEvents());
 
   Future<void> _create() async {
     if (_title.text.trim().isEmpty) return;
@@ -41,6 +50,7 @@ class _AdminEventsScreenState extends State<AdminEventsScreen> {
     _location.clear();
     _totalSpots.text = '0';
     setState(() => _saving = false);
+    _reload();
   }
 
   @override
@@ -94,11 +104,12 @@ class _AdminEventsScreenState extends State<AdminEventsScreen> {
                     labelText: 'Total spots (0 = unlimited)'),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text('Date: ${DateFormat('MMM d, yyyy').format(_date)}',
                       style: AppTextStyles.body),
-                  const SizedBox(width: 12),
                   TextButton(
                     onPressed: () async {
                       final picked = await showDatePicker(
@@ -122,16 +133,34 @@ class _AdminEventsScreenState extends State<AdminEventsScreen> {
           ),
         ),
         const SizedBox(height: 28),
-        Text('Published Events', style: AppTextStyles.h3),
+        Row(
+          children: [
+            Expanded(child: Text('Published Events', style: AppTextStyles.h3)),
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh,
+                  size: 20, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
-        StreamBuilder<List<ClubEvent>>(
-          stream: DataService.eventsStream(),
+        FutureBuilder<List<ClubEvent>>(
+          future: _eventsFuture,
           builder: (context, snapshot) {
-            final events = snapshot.data ?? [];
+            if (snapshot.hasError) {
+              return Text('Could not load events:\n${snapshot.error}',
+                  style: AppTextStyles.body.copyWith(color: AppColors.red));
+            }
+            if (!snapshot.hasData)
+              return const Center(child: CircularProgressIndicator());
+            final events = snapshot.data!;
             if (events.isEmpty)
               return Text('No events yet.', style: AppTextStyles.body);
             return Column(
-              children: events.map((e) => _EventAdminCard(event: e)).toList(),
+              children: events
+                  .map((e) => _EventAdminCard(event: e, onChanged: _reload))
+                  .toList(),
             );
           },
         ),
@@ -140,12 +169,29 @@ class _AdminEventsScreenState extends State<AdminEventsScreen> {
   }
 }
 
-class _EventAdminCard extends StatelessWidget {
+class _EventAdminCard extends StatefulWidget {
   final ClubEvent event;
-  const _EventAdminCard({required this.event});
+  final VoidCallback onChanged;
+  const _EventAdminCard({required this.event, required this.onChanged});
+
+  @override
+  State<_EventAdminCard> createState() => _EventAdminCardState();
+}
+
+class _EventAdminCardState extends State<_EventAdminCard> {
+  late bool _regLocked = widget.event.registrationLocked;
+  late bool _volLocked = widget.event.volunteeringLocked;
+  late bool _fbLocked = widget.event.feedbackLocked;
+
+  Future<void> _toggle(
+      String field, bool locked, void Function(bool) apply) async {
+    setState(() => apply(locked));
+    await DataService.updateEvent(widget.event.id, {field: locked});
+  }
 
   @override
   Widget build(BuildContext context) {
+    final event = widget.event;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GlassCard(
@@ -167,7 +213,10 @@ class _EventAdminCard extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppColors.red),
-                  onPressed: () => DataService.deleteEvent(event.id),
+                  onPressed: () async {
+                    await DataService.deleteEvent(event.id);
+                    widget.onChanged();
+                  },
                 ),
               ],
             ),
@@ -177,23 +226,20 @@ class _EventAdminCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 _lockSwitch(
-                    context,
                     'Registration',
-                    event.registrationLocked,
-                    (v) => DataService.updateEvent(
-                        event.id, {'registration_locked': v})),
+                    _regLocked,
+                    (v) => _toggle('registration_locked', v,
+                        (locked) => _regLocked = locked)),
                 _lockSwitch(
-                    context,
                     'Volunteering',
-                    event.volunteeringLocked,
-                    (v) => DataService.updateEvent(
-                        event.id, {'volunteering_locked': v})),
+                    _volLocked,
+                    (v) => _toggle('volunteering_locked', v,
+                        (locked) => _volLocked = locked)),
                 _lockSwitch(
-                    context,
                     'Feedback',
-                    event.feedbackLocked,
-                    (v) => DataService.updateEvent(
-                        event.id, {'feedback_locked': v})),
+                    _fbLocked,
+                    (v) => _toggle(
+                        'feedback_locked', v, (locked) => _fbLocked = locked)),
               ],
             ),
             const SizedBox(height: 12),
@@ -217,8 +263,7 @@ class _EventAdminCard extends StatelessWidget {
     );
   }
 
-  Widget _lockSwitch(BuildContext context, String label, bool locked,
-      ValueChanged<bool> onToggle) {
+  Widget _lockSwitch(String label, bool locked, ValueChanged<bool> onToggle) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

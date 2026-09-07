@@ -29,6 +29,16 @@ class _AdminFormBuilderScreenState extends State<AdminFormBuilderScreen> {
   String _fieldType = 'text';
   bool _required = true;
   bool _saving = false;
+  late Future<List<FormFieldDef>> _fieldsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _fieldsFuture = DataService.getFormFields(widget.eventId, widget.formType);
+  }
+
+  void _reload() => setState(() => _fieldsFuture =
+      DataService.getFormFields(widget.eventId, widget.formType));
 
   Future<void> _addField(int currentCount) async {
     if (_label.text.trim().isEmpty) return;
@@ -56,6 +66,7 @@ class _AdminFormBuilderScreenState extends State<AdminFormBuilderScreen> {
       _required = true;
       _saving = false;
     });
+    _reload();
   }
 
   @override
@@ -85,8 +96,8 @@ class _AdminFormBuilderScreenState extends State<AdminFormBuilderScreen> {
           style: AppTextStyles.body,
         ),
         const SizedBox(height: 20),
-        StreamBuilder<List<FormFieldDef>>(
-          stream: DataService.formFieldsStream(widget.eventId, widget.formType),
+        FutureBuilder<List<FormFieldDef>>(
+          future: _fieldsFuture,
           builder: (context, snapshot) {
             final fields = snapshot.data ?? [];
             return Column(
@@ -196,8 +207,10 @@ class _AdminFormBuilderScreenState extends State<AdminFormBuilderScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline,
                                     color: AppColors.red),
-                                onPressed: () =>
-                                    DataService.deleteFormField(f.id),
+                                onPressed: () async {
+                                  await DataService.deleteFormField(f.id);
+                                  _reload();
+                                },
                               ),
                             ],
                           ),

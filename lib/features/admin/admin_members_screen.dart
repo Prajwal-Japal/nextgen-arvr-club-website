@@ -42,8 +42,8 @@ class _AdminMembersScreenState extends State<AdminMembersScreen>
           ],
         ),
         const SizedBox(height: 20),
-        SizedBox(
-          height: 900,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 320),
           child: TabBarView(
             controller: _tab,
             children: const [_ApplicationsTab(), _MembersTab()],
@@ -54,27 +54,57 @@ class _AdminMembersScreenState extends State<AdminMembersScreen>
   }
 }
 
-class _ApplicationsTab extends StatelessWidget {
+class _ApplicationsTab extends StatefulWidget {
   const _ApplicationsTab();
+
+  @override
+  State<_ApplicationsTab> createState() => _ApplicationsTabState();
+}
+
+class _ApplicationsTabState extends State<_ApplicationsTab> {
+  late Future<List<Application>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = DataService.getApplications();
+  }
+
+  void _reload() => setState(() => _future = DataService.getApplications());
 
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
-    return StreamBuilder<List<Application>>(
-      stream: DataService.applicationsStream(),
+    return FutureBuilder<List<Application>>(
+      future: _future,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text('Could not load applications:\n${snapshot.error}',
+              style: AppTextStyles.body.copyWith(color: AppColors.red));
+        }
         if (!snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
         final apps = snapshot.data!;
-        if (apps.isEmpty) {
-          return Text('No applications submitted yet.',
-              style: AppTextStyles.body);
-        }
         return SingleChildScrollView(
           child: Column(
-            children: apps
-                .map((a) => _ApplicationCard(app: a, isMobile: isMobile))
-                .toList(),
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh,
+                      size: 16, color: AppColors.textSecondary),
+                  label: const Text('Refresh',
+                      style: TextStyle(color: AppColors.textSecondary)),
+                ),
+              ),
+              if (apps.isEmpty)
+                Text('No applications submitted yet.',
+                    style: AppTextStyles.body)
+              else
+                ...apps.map((a) => _ApplicationCard(
+                    app: a, isMobile: isMobile, onChanged: _reload)),
+            ],
           ),
         );
       },
@@ -85,7 +115,9 @@ class _ApplicationsTab extends StatelessWidget {
 class _ApplicationCard extends StatelessWidget {
   final Application app;
   final bool isMobile;
-  const _ApplicationCard({required this.app, required this.isMobile});
+  final VoidCallback onChanged;
+  const _ApplicationCard(
+      {required this.app, required this.isMobile, required this.onChanged});
 
   Color get _statusColor => app.status == 'approved'
       ? AppColors.green
@@ -146,17 +178,18 @@ class _ApplicationCard extends StatelessWidget {
               children: [
                 if (app.status != 'approved')
                   _actionButton(
-                      'Approve & Add to Members',
-                      Icons.check,
-                      AppColors.green,
-                      () => DataService.approveAndCreateMember(app)),
+                      'Approve & Add to Members', Icons.check, AppColors.green,
+                      () async {
+                    await DataService.approveAndCreateMember(app);
+                    onChanged();
+                  }),
                 if (app.status != 'rejected')
-                  _actionButton(
-                      'Reject',
-                      Icons.close,
-                      AppColors.amber,
-                      () => DataService.updateApplicationStatus(
-                          app.id, 'rejected')),
+                  _actionButton('Reject', Icons.close, AppColors.amber,
+                      () async {
+                    await DataService.updateApplicationStatus(
+                        app.id, 'rejected');
+                    onChanged();
+                  }),
                 _actionButton('Delete Permanently', Icons.delete_outline,
                     AppColors.red, () => _confirmDelete(context)),
               ],
@@ -181,9 +214,10 @@ class _ApplicationCard extends StatelessWidget {
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           TextButton(
-            onPressed: () {
-              DataService.deleteApplication(app.id);
-              Navigator.pop(ctx);
+            onPressed: () async {
+              await DataService.deleteApplication(app.id);
+              if (ctx.mounted) Navigator.pop(ctx);
+              onChanged();
             },
             child: const Text('Delete', style: TextStyle(color: AppColors.red)),
           ),
@@ -213,26 +247,55 @@ class _ApplicationCard extends StatelessWidget {
   }
 }
 
-class _MembersTab extends StatelessWidget {
+class _MembersTab extends StatefulWidget {
   const _MembersTab();
 
   @override
+  State<_MembersTab> createState() => _MembersTabState();
+}
+
+class _MembersTabState extends State<_MembersTab> {
+  late Future<List<Member>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = DataService.getMembers();
+  }
+
+  void _reload() => setState(() => _future = DataService.getMembers());
+
+  @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Member>>(
-      stream: DataService.membersStream(),
+    return FutureBuilder<List<Member>>(
+      future: _future,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text('Could not load members:\n${snapshot.error}',
+              style: AppTextStyles.body.copyWith(color: AppColors.red));
+        }
         if (!snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
         final members = snapshot.data!;
-        if (members.isEmpty) {
-          return Text(
-              'No published members yet. Approve an application to add one.',
-              style: AppTextStyles.body);
-        }
         return SingleChildScrollView(
           child: Column(
-            children: members
-                .map((m) => Padding(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh,
+                      size: 16, color: AppColors.textSecondary),
+                  label: const Text('Refresh',
+                      style: TextStyle(color: AppColors.textSecondary)),
+                ),
+              ),
+              if (members.isEmpty)
+                Text(
+                    'No published members yet. Approve an application to add one.',
+                    style: AppTextStyles.body)
+              else
+                ...members.map((m) => Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: GlassCard(
                         child: Row(
@@ -266,9 +329,10 @@ class _MembersTab extends StatelessWidget {
                                         onPressed: () => Navigator.pop(ctx),
                                         child: const Text('Cancel')),
                                     TextButton(
-                                      onPressed: () {
-                                        DataService.deleteMember(m.id);
-                                        Navigator.pop(ctx);
+                                      onPressed: () async {
+                                        await DataService.deleteMember(m.id);
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        _reload();
                                       },
                                       child: const Text('Remove',
                                           style:
@@ -281,8 +345,8 @@ class _MembersTab extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ))
-                .toList(),
+                    )),
+            ],
           ),
         );
       },

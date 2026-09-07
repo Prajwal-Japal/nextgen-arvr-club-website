@@ -9,8 +9,21 @@ import '../../models/esports_team_model.dart';
 import '../../services/data_service.dart';
 import '../../utils/responsive.dart';
 
-class EsportsHubScreen extends StatelessWidget {
+class EsportsHubScreen extends StatefulWidget {
   const EsportsHubScreen({super.key});
+
+  @override
+  State<EsportsHubScreen> createState() => _EsportsHubScreenState();
+}
+
+class _EsportsHubScreenState extends State<EsportsHubScreen> {
+  late Future<List<EsportsTeam>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = DataService.getEsportsTeams();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +54,30 @@ class EsportsHubScreen extends StatelessWidget {
                   Text(
                       'Live tournament standings, computed from match results.',
                       style: AppTextStyles.body),
-                  const SizedBox(height: 36),
-                  StreamBuilder<List<EsportsTeam>>(
-                    stream: DataService.esportsTeamsStream(),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _future = DataService.getEsportsTeams()),
+                    icon: const Icon(Icons.refresh,
+                        size: 16, color: AppColors.textSecondary),
+                    label: const Text('Refresh',
+                        style: TextStyle(color: AppColors.textSecondary)),
+                  ),
+                  const SizedBox(height: 24),
+                  FutureBuilder<List<EsportsTeam>>(
+                    future: _future,
                     builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 60),
+                          child: Text(
+                            'Could not load standings:\n${snapshot.error}',
+                            style: AppTextStyles.body
+                                .copyWith(color: AppColors.red),
+                            textAlign: TextAlign.center,
+                          ),
+                        );
+                      }
                       if (!snapshot.hasData) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 60),

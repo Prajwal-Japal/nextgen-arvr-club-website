@@ -20,18 +20,22 @@ class DuplicateSubmissionException implements Exception {
 
 /// One place for every Supabase read/write. Screens call these
 /// methods instead of touching the Supabase client directly.
+///
+/// NOTE: every "list" method here is a plain one-time fetch (a
+/// Future), not a live realtime subscription. Realtime needs a
+/// WebSocket connection, which some networks (school/office firewalls,
+/// some VPNs) block outright - and this site never actually needed
+/// live-without-refreshing updates. Screens that show these lists call
+/// the relevant method again after any create/update/delete to refresh.
 class DataService {
   DataService._();
   static final _db = Supabase.instance.client;
 
   // ---------------- Members ----------------
 
-  static Stream<List<Member>> membersStream() {
-    return _db
-        .from('members')
-        .stream(primaryKey: ['id'])
-        .order('name')
-        .map((rows) => rows.map(Member.fromMap).toList());
+  static Future<List<Member>> getMembers() async {
+    final rows = await _db.from('members').select().order('name');
+    return (rows as List).map((r) => Member.fromMap(r)).toList();
   }
 
   static Future<void> upsertMember(Member member) async {
@@ -51,13 +55,12 @@ class DataService {
   static Future<void> submitApplication(Application application) =>
       _db.from('applications').insert(application.toMap());
 
-  static Stream<List<Application>> applicationsStream() {
-    return _db
+  static Future<List<Application>> getApplications() async {
+    final rows = await _db
         .from('applications')
-        .stream(primaryKey: ['id'])
-        .order('submitted_at')
-        .map(
-            (rows) => rows.map(Application.fromMap).toList().reversed.toList());
+        .select()
+        .order('submitted_at', ascending: false);
+    return (rows as List).map((r) => Application.fromMap(r)).toList();
   }
 
   static Future<void> updateApplicationStatus(String id, String status) =>
@@ -87,12 +90,9 @@ class DataService {
 
   // ---------------- Events ----------------
 
-  static Stream<List<ClubEvent>> eventsStream() {
-    return _db
-        .from('events')
-        .stream(primaryKey: ['id'])
-        .order('event_date')
-        .map((rows) => rows.map(ClubEvent.fromMap).toList());
+  static Future<List<ClubEvent>> getEvents() async {
+    final rows = await _db.from('events').select().order('event_date');
+    return (rows as List).map((r) => ClubEvent.fromMap(r)).toList();
   }
 
   static Future<String> createEvent(ClubEvent event) async {
@@ -109,20 +109,7 @@ class DataService {
 
   // ---------------- Form fields (form builder) ----------------
 
-  static Stream<List<FormFieldDef>> formFieldsStream(
-      String eventId, String formType) {
-    return _db
-        .from('form_fields')
-        .stream(primaryKey: ['id'])
-        .eq('event_id', eventId)
-        .order('sort_order')
-        .map((rows) => rows
-            .map(FormFieldDef.fromMap)
-            .where((f) => f.formType == formType)
-            .toList());
-  }
-
-  static Future<List<FormFieldDef>> formFieldsOnce(
+  static Future<List<FormFieldDef>> getFormFields(
       String eventId, String formType) async {
     final rows = await _db
         .from('form_fields')
@@ -144,22 +131,20 @@ class DataService {
 
   // ---------------- Registrations / volunteering ----------------
 
-  static Stream<List<Registration>> registrationsStream(
-      String eventId, String formType) {
-    return _db
+  static Future<List<Registration>> getRegistrations(
+      String eventId, String formType) async {
+    final rows = await _db
         .from('registrations')
-        .stream(primaryKey: ['id'])
+        .select()
         .eq('event_id', eventId)
-        .order('submitted_at')
-        .map((rows) => rows
-            .map(Registration.fromMap)
-            .where((r) => r.formType == formType)
-            .toList());
+        .eq('form_type', formType)
+        .order('submitted_at');
+    return (rows as List).map((r) => Registration.fromMap(r)).toList();
   }
 
   /// Looks up every registration/volunteering entry tied to a given
-  /// email + roll number, across all events - this is the "event &
-  /// volunteering history" lookup for a specific person.
+  /// email + roll number, across all events - the "event & volunteering
+  /// history" lookup for a specific person.
   static Future<List<Registration>> historyFor({
     required String email,
     required String rollNumber,
@@ -195,13 +180,12 @@ class DataService {
   static Future<void> submitFeedback(SessionFeedback feedback) =>
       _db.from('feedback').insert(feedback.toMap());
 
-  static Stream<List<SessionFeedback>> feedbackStream() {
-    return _db
+  static Future<List<SessionFeedback>> getFeedback() async {
+    final rows = await _db
         .from('feedback')
-        .stream(primaryKey: ['id'])
-        .order('submitted_at')
-        .map((rows) =>
-            rows.map(SessionFeedback.fromMap).toList().reversed.toList());
+        .select()
+        .order('submitted_at', ascending: false);
+    return (rows as List).map((r) => SessionFeedback.fromMap(r)).toList();
   }
 
   static Future<void> deleteFeedback(String id) =>
@@ -209,12 +193,11 @@ class DataService {
 
   // ---------------- E-Sports ----------------
 
-  static Stream<List<EsportsTeam>> esportsTeamsStream() {
-    return _db.from('esports_teams').stream(primaryKey: ['id']).map((rows) {
-      final teams = rows.map(EsportsTeam.fromMap).toList();
-      teams.sort((a, b) => b.totalPoints.compareTo(a.totalPoints));
-      return teams;
-    });
+  static Future<List<EsportsTeam>> getEsportsTeams() async {
+    final rows = await _db.from('esports_teams').select();
+    final teams = (rows as List).map((r) => EsportsTeam.fromMap(r)).toList();
+    teams.sort((a, b) => b.totalPoints.compareTo(a.totalPoints));
+    return teams;
   }
 
   static Future<void> upsertEsportsTeam(EsportsTeam team) async {

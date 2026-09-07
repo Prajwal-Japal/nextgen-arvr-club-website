@@ -23,6 +23,16 @@ class _AdminEsportsScreenState extends State<AdminEsportsScreen> {
   final _placementPts = TextEditingController(text: '0');
   final _killPts = TextEditingController(text: '0');
   bool _saving = false;
+  late Future<List<EsportsTeam>> _teamsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _teamsFuture = DataService.getEsportsTeams();
+  }
+
+  void _reload() =>
+      setState(() => _teamsFuture = DataService.getEsportsTeams());
 
   Future<void> _addTeam() async {
     if (_name.text.trim().isEmpty) return;
@@ -45,6 +55,7 @@ class _AdminEsportsScreenState extends State<AdminEsportsScreen> {
       c.text = '0';
     }
     setState(() => _saving = false);
+    _reload();
   }
 
   @override
@@ -88,10 +99,16 @@ class _AdminEsportsScreenState extends State<AdminEsportsScreen> {
         const SizedBox(height: 28),
         Text('Current Teams', style: AppTextStyles.h3),
         const SizedBox(height: 12),
-        StreamBuilder<List<EsportsTeam>>(
-          stream: DataService.esportsTeamsStream(),
+        FutureBuilder<List<EsportsTeam>>(
+          future: _teamsFuture,
           builder: (context, snapshot) {
-            final teams = snapshot.data ?? [];
+            if (snapshot.hasError) {
+              return Text('Could not load teams:\n${snapshot.error}',
+                  style: AppTextStyles.body.copyWith(color: AppColors.red));
+            }
+            if (!snapshot.hasData)
+              return const Center(child: CircularProgressIndicator());
+            final teams = snapshot.data!;
             if (teams.isEmpty)
               return Text('No teams yet.', style: AppTextStyles.body);
             return Column(
@@ -116,8 +133,10 @@ class _AdminEsportsScreenState extends State<AdminEsportsScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline,
                                     color: AppColors.red),
-                                onPressed: () =>
-                                    DataService.deleteEsportsTeam(t.id),
+                                onPressed: () async {
+                                  await DataService.deleteEsportsTeam(t.id);
+                                  _reload();
+                                },
                               ),
                             ],
                           ),

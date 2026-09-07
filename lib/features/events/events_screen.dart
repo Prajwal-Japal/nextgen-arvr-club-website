@@ -11,8 +11,21 @@ import '../../models/event_model.dart';
 import '../../services/data_service.dart';
 import '../../utils/responsive.dart';
 
-class EventsScreen extends StatelessWidget {
+class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
+
+  @override
+  State<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends State<EventsScreen> {
+  late Future<List<ClubEvent>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = DataService.getEvents();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +49,30 @@ class EventsScreen extends StatelessWidget {
                   Text(
                       'Workshops, jams, and championships. Tap an event to register or volunteer.',
                       style: AppTextStyles.body),
-                  const SizedBox(height: 36),
-                  StreamBuilder<List<ClubEvent>>(
-                    stream: DataService.eventsStream(),
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _future = DataService.getEvents()),
+                    icon: const Icon(Icons.refresh,
+                        size: 16, color: AppColors.textSecondary),
+                    label: const Text('Refresh',
+                        style: TextStyle(color: AppColors.textSecondary)),
+                  ),
+                  const SizedBox(height: 20),
+                  FutureBuilder<List<ClubEvent>>(
+                    future: _future,
                     builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 60),
+                          child: Text(
+                            'Could not load events:\n${snapshot.error}',
+                            style: AppTextStyles.body
+                                .copyWith(color: AppColors.red),
+                            textAlign: TextAlign.center,
+                          ),
+                        );
+                      }
                       if (!snapshot.hasData) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 60),
@@ -117,8 +150,13 @@ class _EventCard extends StatelessWidget {
                 const Icon(Icons.calendar_today,
                     size: 13, color: AppColors.textMuted),
                 const SizedBox(width: 6),
-                Text(DateFormat('MMM d, yyyy • h:mm a').format(event.date),
-                    style: AppTextStyles.caption),
+                Expanded(
+                  child: Text(
+                    DateFormat('MMM d, yyyy • h:mm a').format(event.date),
+                    style: AppTextStyles.caption,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
             if (event.location.isNotEmpty) ...[
